@@ -1,0 +1,26 @@
+{
+  "model": "google/gemma-3-4b",
+  "gsm8k": {
+    "n": 16,
+    "accuracy_baseline": 0.4375,
+    "accuracy_naive": 0.0625,
+    "accuracy_guarded": 0.3125,
+    "token_savings_naive_pct": 32.73,
+    "token_savings_guarded_pct": 40.88
+  },
+  "hotpotqa": {
+    "n": 8,
+    "keep_k": 4,
+    "full_context": {
+      "EM": 0.5,
+      "F1": 0.5714,
+      "ctx_tokens_mean": 1639.8
+    },
+    "ig_selected": {
+      "EM": 0.5,
+      "F1": 0.5714,
+      "ctx_tokens_mean": 863.4
+    },
+    "context_token_cut_pct": 47.35
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "hotpotqa": {
+    "n": 50,
+    "keep_k": 4,
+    "avg_paragraphs": 10,
+    "token_savings_pct": 58.8478,
+    "gold_retention_IG": 0.73,
+    "gold_retention_first_k": 0.37,
+    "gold_retention_lexical_k": 0.52,
+    "full_gold_retained_pct_IG": 54.0,
+    "tokens_before_mean": 1578.7,
+    "tokens_after_mean": 635.9
+  },
+  "gsm8k": {
+    "n": 98,
+    "naive_number_survival": 0.7193,
+    "guarded_number_survival": 1.0,
+    "naive_token_savings_pct": 32.7918,
+    "guarded_token_savings_pct": 49.0715
+  },
+  "mbpp": {
+    "n": 100,
+    "naive_instruction_survival": 0.6505,
+    "guarded_instruction_survival": 0.9931,
+    "naive_token_savings_pct": 35.869,
+    "guarded_token_savings_pct": 22.6413
+  }
+}

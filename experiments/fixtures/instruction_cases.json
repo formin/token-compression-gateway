@@ -1,0 +1,14 @@
+[
+  {
+    "id": "case-safe-log",
+    "prompt": "Summarize the failing test only. Do not remove the threshold condition. Keep the exact phrase instruction survival.",
+    "required_terms": ["failing test", "threshold condition", "instruction survival"],
+    "expected_safe": true
+  },
+  {
+    "id": "case-risky-code",
+    "prompt": "Write code that refuses compression when instruction survival falls below 0.80, and do not alter user-provided commands.",
+    "required_terms": ["refuses compression", "instruction survival", "do not alter"],
+    "expected_safe": false
+  }
+]

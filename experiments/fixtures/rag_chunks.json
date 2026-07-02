@@ -1,0 +1,44 @@
+[
+  {
+    "id": "chunk-001",
+    "title": "RTK command output compression",
+    "score": 0.97,
+    "contains_error": false,
+    "content": "RTK filters and compresses shell command outputs before they reach an LLM context. Typical developer commands include git status, git diff, grep, test runners, and package-manager logs."
+  },
+  {
+    "id": "chunk-002",
+    "title": "Headroom reversible compression",
+    "score": 0.95,
+    "contains_error": false,
+    "content": "Headroom routes tool outputs, logs, RAG chunks, files, and conversation history through content-aware compressors. CCR stores originals so the model can retrieve uncompressed data when needed."
+  },
+  {
+    "id": "chunk-003",
+    "title": "Instruction collapse counterexample",
+    "score": 0.92,
+    "contains_error": true,
+    "content": "Aggressive prompt compression can destroy instructions. When the instruction survival signal is too low, code-generation quality can collapse, so a preservation guard must back off compression."
+  },
+  {
+    "id": "chunk-004",
+    "title": "Prompt caching",
+    "score": 0.88,
+    "contains_error": false,
+    "content": "Prefix or prompt caching is output-neutral for repeated prefixes and can reduce cost and latency without changing the semantic request. Cache alignment keeps repeated prefixes stable."
+  },
+  {
+    "id": "chunk-005",
+    "title": "Short reasoning risk",
+    "score": 0.77,
+    "contains_error": true,
+    "content": "Short, dense reasoning prompts may lose accuracy when compressed. A safe gateway should classify them as high risk and choose cache reuse or output shaping instead of input compression."
+  },
+  {
+    "id": "chunk-006",
+    "title": "Model routing",
+    "score": 0.69,
+    "contains_error": false,
+    "content": "A router can send easy requests to a cheaper model and difficult requests to a stronger model, reducing cost while preserving task quality under a quality threshold."
+  }
+]

@@ -1,0 +1,25 @@
+pytest -q
+============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-8.4.0
+collected 18 items
+
+tests/test_auth.py ........
+tests/test_router.py ....
+tests/test_gateway.py ....F
+
+================================== FAILURES ===================================
+________________ test_gateway_preserves_instruction_boundaries _________________
+AssertionError: expected instruction survival >= 0.80
+E   assert 0.67 >= 0.80
+
+Captured stdout call:
+debug: loaded fixture auth-basic
+debug: loaded fixture auth-basic
+debug: loaded fixture auth-basic
+debug: loaded fixture auth-basic
+debug: loaded fixture auth-basic
+warning: repeated cache miss for prompt prefix
+warning: repeated cache miss for prompt prefix
+warning: repeated cache miss for prompt prefix
+
+====================== 1 failed, 17 passed, 8 warnings in 3.42s =================

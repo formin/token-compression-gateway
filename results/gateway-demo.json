@@ -1,0 +1,66 @@
+{
+  "requests": [
+    {
+      "request": 1,
+      "query": "summarize the auth login error",
+      "route": "small-model",
+      "input_before": 109,
+      "input_after": 36,
+      "output_before": 200,
+      "output_after": 40,
+      "total_before": 309,
+      "total_after": 76,
+      "combined_savings_pct": 75.4,
+      "guard_backoffs": 0,
+      "retrievable_chunks": 4,
+      "segment_policies": [
+        "importance-based",
+        "no-compress+cache"
+      ]
+    },
+    {
+      "request": 2,
+      "query": "prove step by step why the null pointer occurs and compute the fix impact on 3 modules",
+      "route": "large-model",
+      "input_before": 98,
+      "input_after": 32,
+      "output_before": 200,
+      "output_after": 200,
+      "total_before": 298,
+      "total_after": 232,
+      "combined_savings_pct": 22.15,
+      "guard_backoffs": 0,
+      "retrievable_chunks": 4,
+      "segment_policies": [
+        "importance-based"
+      ]
+    },
+    {
+      "request": 3,
+      "query": "list the deprecated config keys",
+      "route": "small-model",
+      "input_before": 94,
+      "input_after": 55,
+      "output_before": 200,
+      "output_after": 40,
+      "total_before": 294,
+      "total_after": 95,
+      "combined_savings_pct": 67.69,
+      "guard_backoffs": 1,
+      "retrievable_chunks": 3,
+      "segment_policies": [
+        "importance-based"
+      ]
+    }
+  ],
+  "cache_l3": {
+    "naive_tokens": 467,
+    "billed_tokens": 210,
+    "cache_read_ratio": 0.1,
+    "saved_pct": 55.03
+  },
+  "ccr_restore_example": {
+    "id": "c2",
+    "restored_text": "the framework was released in 2019 and has a large community"
+  }
+}

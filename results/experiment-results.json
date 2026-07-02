@@ -1,0 +1,108 @@
+[
+  {
+    "scenario": "tool-output",
+    "method": "baseline",
+    "tokens_before": 222,
+    "tokens_after": 222,
+    "saved_pct": 0.0,
+    "latency_ms": 0.002,
+    "quality_preserved": true,
+    "retrieval_required": false
+  },
+  {
+    "scenario": "tool-output",
+    "method": "rtk-style",
+    "tokens_before": 222,
+    "tokens_after": 108,
+    "saved_pct": 51.35,
+    "latency_ms": 0.03,
+    "quality_preserved": true,
+    "retrieval_required": false
+  },
+  {
+    "scenario": "rag-context",
+    "method": "baseline",
+    "tokens_before": 444,
+    "tokens_after": 444,
+    "saved_pct": 0.0,
+    "latency_ms": 0.001,
+    "quality_preserved": true,
+    "retrieval_required": false
+  },
+  {
+    "scenario": "rag-context",
+    "method": "headroom-style-ccr",
+    "tokens_before": 444,
+    "tokens_after": 257,
+    "saved_pct": 42.12,
+    "latency_ms": 0.014,
+    "quality_preserved": true,
+    "retrieval_required": true
+  },
+  {
+    "scenario": "case-safe-log",
+    "method": "baseline",
+    "tokens_before": 29,
+    "tokens_after": 29,
+    "saved_pct": 0.0,
+    "latency_ms": 0.001,
+    "quality_preserved": true,
+    "retrieval_required": false,
+    "instruction_survival": 1.0
+  },
+  {
+    "scenario": "case-safe-log",
+    "method": "naive-prompt-compression",
+    "tokens_before": 29,
+    "tokens_after": 22,
+    "saved_pct": 24.14,
+    "latency_ms": 0.01,
+    "quality_preserved": false,
+    "retrieval_required": false,
+    "instruction_survival": 0.67
+  },
+  {
+    "scenario": "case-safe-log",
+    "method": "guarded-prompt-compression",
+    "tokens_before": 29,
+    "tokens_after": 29,
+    "saved_pct": 0.0,
+    "latency_ms": 0.006,
+    "quality_preserved": true,
+    "retrieval_required": false,
+    "instruction_survival": 0.67
+  },
+  {
+    "scenario": "case-risky-code",
+    "method": "baseline",
+    "tokens_before": 30,
+    "tokens_after": 30,
+    "saved_pct": 0.0,
+    "latency_ms": 0.002,
+    "quality_preserved": true,
+    "retrieval_required": false,
+    "instruction_survival": 1.0
+  },
+  {
+    "scenario": "case-risky-code",
+    "method": "naive-prompt-compression",
+    "tokens_before": 30,
+    "tokens_after": 24,
+    "saved_pct": 20.0,
+    "latency_ms": 0.006,
+    "quality_preserved": false,
+    "retrieval_required": false,
+    "instruction_survival": 0.67
+  },
+  {
+    "scenario": "case-risky-code",
+    "method": "guarded-prompt-compression",
+    "tokens_before": 30,
+    "tokens_after": 30,
+    "saved_pct": 0.0,
+    "latency_ms": 0.005,
+    "quality_preserved": true,
+    "retrieval_required": false,
+    "instruction_survival": 0.67
+  }
+]
