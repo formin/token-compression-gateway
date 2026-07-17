@@ -1,0 +1,34 @@
+{
+  "model": "google/gemma-4-26b-a4b",
+  "gsm8k": {
+    "n": 12,
+    "accuracy_baseline": 0.6667,
+    "accuracy_naive": 0.1667,
+    "accuracy_guarded": 0.1667,
+    "token_savings_naive_pct": 32.57,
+    "token_savings_guarded_pct": 45.87
+  },
+  "hotpotqa": {
+    "n": 0,
+    "keep_k": 4,
+    "full_context": {
+      "EM": 0.0,
+      "F1": 0.0,
+      "ctx_tokens_mean": 0.0
+    },
+    "ig_selected": {
+      "EM": 0.0,
+      "F1": 0.0,
+      "ctx_tokens_mean": 0.0
+    },
+    "context_token_cut_pct": 0.0
+  },
+  "mbpp": {
+    "n": 0,
+    "pass1_baseline": 0.0,
+    "pass1_naive": 0.0,
+    "pass1_guarded": 0.0,
+    "token_savings_naive_pct": 0.0,
+    "token_savings_guarded_pct": 0.0
+  }
+}

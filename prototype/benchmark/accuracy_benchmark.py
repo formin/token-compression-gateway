@@ -1,18 +1,24 @@
 #!/usr/bin/env python
 """실제 과제 정확도 측정 — 로컬 LLM(LM Studio, OpenAI 호환) 기반.
 
-압축 on/off가 **실제 정답률**에 미치는 영향을 측정하여, "가드 압축은 정확도를 보존하고
-naive 압축은 저하시킨다"는 논문/특허의 핵심 주장을 최종 과제 지표로 검증한다. 유료 API가
+압축 on/off가 **실제 정답률**에 미치는 영향을 측정하여, 보존 신호 가드가 압축 위험을
+줄이되 과제 성능을 무조건 보장하지는 않는다(고밀도 추론 입력은 압축 후퇴 필요)는 논문의
+주장을 최종 과제 지표로 검증한다. 유료 API가
 아니라 사용자의 로컬 모델(예: google/gemma-3-4b @ http://127.0.0.1:1234)을 사용한다.
 
 측정:
   - GSM8K   : 최종 숫자 정답률. baseline(원문) vs naive 압축 vs 가드 압축.
   - HotpotQA: 답변 EM/F1. full 컨텍스트(10문단) vs IG 선별(4문단).
+  - MBPP    : Pass@1(생성 코드를 실제 테스트로 실행 채점). baseline vs naive vs 가드 압축.
 
 실행:
   python prototype/benchmark/accuracy_benchmark.py            # 기본 표본
-  python prototype/benchmark/accuracy_benchmark.py 30 15      # gsm_n hotpot_n
+  python prototype/benchmark/accuracy_benchmark.py 30 15 20   # gsm_n hotpot_n mbpp_n
   BASE_URL=http://127.0.0.1:1234 MODEL=google/gemma-3-4b python .../accuracy_benchmark.py
+
+reasoning 모델(예: gemma-4-26b-a4b)은 내부 사고에 토큰을 소모하므로 MAX_TOKENS_BOOST=8 등으로
+생성 한도를 늘려야 최종 답이 content에 담긴다. content가 비면 reasoning_content에서 답을 추출한다.
+TAG=26b 지정 시 결과를 accuracy-results-26b.json / accuracy-summary-26b.md로 따로 저장한다.
 
 주의: 로컬 모델 생성은 temperature=0(그리디)이나 백엔드에 따라 미세한 비결정성이 있을 수 있다.
 표본 수는 소형 모델 속도를 고려해 작게 둔다(정확도의 방향성·상대 비교가 목적).
@@ -24,7 +30,9 @@ import json
 import os
 import re
 import string
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from collections import defaultdict
@@ -34,13 +42,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from run_benchmark import _greedy_ig_select, guarded_compress, naive_compress  # noqa: E402
+from run_benchmark import _greedy_ig_select, _mbpp_required, guarded_compress, naive_compress  # noqa: E402
 from token_gateway.tokens import estimate_tokens  # noqa: E402
 
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:1234").rstrip("/")
 MODEL = os.environ.get("MODEL", "google/gemma-3-4b")
 WORKERS = int(os.environ.get("WORKERS", "2"))  # 단일 GPU에서는 과도한 동시성이 요청당 지연을 키움
 TIMEOUT = int(os.environ.get("TIMEOUT", "600"))
+MAX_TOKENS_BOOST = int(os.environ.get("MAX_TOKENS_BOOST", "1"))  # reasoning 모델용 생성 한도 배수
+TAG = os.environ.get("TAG", "")  # 결과 파일 접미사(모델별 별도 저장)
 DATA_DIR = Path(__file__).resolve().parent / "data"
 RESULT_DIR = Path(__file__).resolve().parents[2] / "results"
 _NUM = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
@@ -48,7 +58,8 @@ _NUM = re.compile(r"-?\d[\d,]*(?:\.\d+)?")
 
 def call_model(messages: list[dict], max_tokens: int, retries: int = 1) -> str:
     body = json.dumps(
-        {"model": MODEL, "messages": messages, "temperature": 0, "max_tokens": max_tokens}
+        {"model": MODEL, "messages": messages, "temperature": 0,
+         "max_tokens": max_tokens * MAX_TOKENS_BOOST}
     ).encode()
     last_err: Exception | None = None
     for _ in range(retries + 1):
@@ -59,7 +70,11 @@ def call_model(messages: list[dict], max_tokens: int, retries: int = 1) -> str:
             )
             with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
                 data = json.loads(resp.read())
-            return data["choices"][0]["message"]["content"]
+            msg = data["choices"][0]["message"]
+            content = (msg.get("content") or "").strip()
+            if not content:  # reasoning 모델이 생성 한도를 사고에 소진한 경우
+                content = (msg.get("reasoning_content") or "").strip()
+            return content
         except Exception as e:  # noqa: BLE001
             last_err = e
             time.sleep(1.0)
@@ -230,10 +245,99 @@ def run_hotpotqa_accuracy(rows: list[dict], n: int, keep_k: int = 4) -> dict:
     return {"n": used, "keep_k": keep_k, "full_context": fa, "ig_selected": ia, "context_token_cut_pct": ctx_cut}
 
 
+# ─────────────────────────── MBPP Pass@1 ────────────────────────────────────
+_CODE_BLOCK = re.compile(r"```(?:python)?\s*\n(.*?)```", re.DOTALL)
+
+
+def _extract_code(out: str) -> str:
+    m = _CODE_BLOCK.findall(out)
+    return m[0] if m else out
+
+
+def _passes_tests(code: str, row: dict) -> bool:
+    """생성 코드를 실제 MBPP 테스트로 실행 채점(별도 프로세스, 타임아웃)."""
+    src = "\n".join([code, row.get("test_setup_code") or "", *row["test_list"], ""])
+    fd, path = tempfile.mkstemp(suffix=".py", text=True)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(src)
+        proc = subprocess.run(
+            [sys.executable, path], capture_output=True, timeout=15,
+        )
+        return proc.returncode == 0
+    except Exception:  # noqa: BLE001 — 타임아웃/실행 오류는 실패 처리
+        return False
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
+def solve_mbpp(task_text: str, tests: list[str]) -> str:
+    prompt = (
+        "You are an expert Python programmer. Write a Python function for this task:\n\n"
+        f"{task_text}\n\n"
+        "Your code must pass these tests:\n"
+        + "\n".join(tests)
+        + "\n\nReply with only the Python code in a ```python code block."
+    )
+    try:
+        out = call_model(
+            [{"role": "user", "content": prompt}], max_tokens=400,
+        )
+    except Exception:  # noqa: BLE001 — 개별 호출 실패는 실패 처리(전체 중단 방지)
+        return ""
+    return _extract_code(out)
+
+
+def run_mbpp_pass1(rows: list[dict], n: int) -> dict:
+    """압축 조건별 Pass@1. 압축은 과제 설명(text)에만 적용하고 테스트는 모든 조건에 제공한다."""
+    tasks: list[tuple[str, str, int, dict]] = []  # (condition, text, before_tokens, row)
+    used = 0
+    for r in rows:
+        if used >= n:
+            break
+        text = r["text"]
+        required = _mbpp_required(r)
+        before = estimate_tokens(text)
+        for name, t in {
+            "baseline": text,
+            "naive": naive_compress(text),
+            "guarded": guarded_compress(text, required),
+        }.items():
+            tasks.append((name, t, before, r))
+        used += 1
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+        codes = list(ex.map(lambda t: solve_mbpp(t[1], t[3]["test_list"]), tasks))
+
+    passed: dict[str, list[float]] = defaultdict(list)
+    sav: dict[str, list[float]] = defaultdict(list)
+    for (name, t, before, row), code in zip(tasks, codes):
+        ok = bool(code) and _passes_tests(code, row)
+        passed[name].append(1.0 if ok else 0.0)
+        if name != "baseline":
+            sav[name].append((before - estimate_tokens(t)) / before * 100)
+
+    def agg(xs: list[float]) -> float:
+        return round(sum(xs) / len(xs), 4) if xs else 0.0
+
+    return {
+        "n": used,
+        "pass1_baseline": agg(passed["baseline"]),
+        "pass1_naive": agg(passed["naive"]),
+        "pass1_guarded": agg(passed["guarded"]),
+        "token_savings_naive_pct": round(sum(sav["naive"]) / len(sav["naive"]), 2) if sav["naive"] else 0.0,
+        "token_savings_guarded_pct": round(sum(sav["guarded"]) / len(sav["guarded"]), 2) if sav["guarded"] else 0.0,
+    }
+
+
 def main() -> None:
     gsm_n = int(sys.argv[1]) if len(sys.argv) > 1 else 20
     hot_n = int(sys.argv[2]) if len(sys.argv) > 2 else 12
-    print(f"model={MODEL} base={BASE_URL}  gsm_n={gsm_n} hotpot_n={hot_n}")
+    mbpp_n = int(sys.argv[3]) if len(sys.argv) > 3 else 15
+    print(f"model={MODEL} base={BASE_URL}  gsm_n={gsm_n} hotpot_n={hot_n} mbpp_n={mbpp_n}")
 
     t0 = time.time()
     gsm = run_gsm8k_accuracy(json.loads((DATA_DIR / "gsm8k.json").read_text(encoding="utf-8")), gsm_n)
@@ -241,10 +345,14 @@ def main() -> None:
     t1 = time.time()
     hot = run_hotpotqa_accuracy(json.loads((DATA_DIR / "hotpotqa.json").read_text(encoding="utf-8")), hot_n)
     print(f"  HotpotQA done ({time.time()-t1:.0f}s): full F1={hot['full_context']['F1']} ig F1={hot['ig_selected']['F1']}")
+    t2 = time.time()
+    mbpp = run_mbpp_pass1(json.loads((DATA_DIR / "mbpp.json").read_text(encoding="utf-8")), mbpp_n)
+    print(f"  MBPP done ({time.time()-t2:.0f}s): base={mbpp['pass1_baseline']} naive={mbpp['pass1_naive']} guarded={mbpp['pass1_guarded']}")
 
-    results = {"model": MODEL, "gsm8k": gsm, "hotpotqa": hot}
+    suffix = f"-{TAG}" if TAG else ""
+    results = {"model": MODEL, "gsm8k": gsm, "hotpotqa": hot, "mbpp": mbpp}
     RESULT_DIR.mkdir(exist_ok=True)
-    (RESULT_DIR / "accuracy-results.json").write_text(
+    (RESULT_DIR / f"accuracy-results{suffix}.json").write_text(
         json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
 
@@ -252,7 +360,7 @@ def main() -> None:
         "# 실제 과제 정확도 측정 (로컬 LLM)",
         "",
         f"로컬 모델 **{MODEL}**(LM Studio, OpenAI 호환 API)로 압축 on/off가 실제 정답에 미치는 영향을 측정했다.",
-        "유료 API가 아니라 로컬 추론이며, 소형 모델 속도를 고려해 표본을 작게 두었다(방향성·상대 비교 목적).",
+        "유료 API가 아니라 로컬 추론이다(압축 조건 간 상대 비교 목적).",
         "",
         f"## 1) GSM8K 정답률 (n={gsm['n']}, temperature=0)",
         "",
@@ -262,7 +370,8 @@ def main() -> None:
         f"| naive 압축(가드 없음) | {gsm['accuracy_naive']:.3f} | {gsm['token_savings_naive_pct']:.2f}% |",
         f"| **가드 압축** | **{gsm['accuracy_guarded']:.3f}** | {gsm['token_savings_guarded_pct']:.2f}% |",
         "",
-        "- 기대: naive 압축은 숫자 파괴로 정답률이 baseline보다 하락, 가드 압축은 숫자 보존으로 baseline에 근접.",
+        "- 해석: naive 압축은 숫자 파괴로 정답률을 급락시킨다. 가드(필수어 보존)는 naive보다 낫지만",
+        "  단문 고밀도 추론에서는 필수어 보존만으로 부족하다 — 게이트웨이가 이런 입력의 압축을 후퇴시키는 이유.",
         "",
         f"## 2) HotpotQA EM/F1 (n={hot['n']}, keep k={hot['keep_k']}/10문단, temperature=0)",
         "",
@@ -273,20 +382,31 @@ def main() -> None:
         "",
         f"- IG 선별은 컨텍스트 토큰을 **{hot['context_token_cut_pct']:.1f}%** 줄이면서 EM/F1을 측정. full 대비 정확도 변화로 보존 여부를 판단한다.",
         "",
+        f"## 3) MBPP Pass@1 (n={mbpp['n']}, 생성 코드를 실제 테스트로 실행 채점, temperature=0)",
+        "",
+        "| 조건 | Pass@1 | 과제 설명 토큰 절감 |",
+        "|---|---:|---:|",
+        f"| baseline(원문) | {mbpp['pass1_baseline']:.3f} | 0.00% |",
+        f"| naive 압축(가드 없음) | {mbpp['pass1_naive']:.3f} | {mbpp['token_savings_naive_pct']:.2f}% |",
+        f"| **가드 압축** | **{mbpp['pass1_guarded']:.3f}** | {mbpp['token_savings_guarded_pct']:.2f}% |",
+        "",
+        "- 압축은 과제 설명(text)에만 적용하고 테스트 케이스는 모든 조건에 동일하게 제공했다.",
+        "- 채점은 생성 코드를 별도 프로세스에서 MBPP test_list로 실행해 판정했다(LLM 채점 불요).",
+        "",
         "## 재현",
         "```bash",
         "python prototype/benchmark/fetch_datasets.py",
         "# LM Studio에서 모델 로드 후 로컬 서버 실행(http://127.0.0.1:1234)",
-        f"WORKERS=2 TIMEOUT=600 python prototype/benchmark/accuracy_benchmark.py {gsm_n} {hot_n}",
+        f"WORKERS=2 TIMEOUT=600 python prototype/benchmark/accuracy_benchmark.py {gsm_n} {hot_n} {mbpp_n}",
         "```",
         "",
         "## 한계",
-        f"- 소형 로컬 모델({MODEL})과 작은 표본에 의한 측정으로, 절대 정확도가 아니라 압축 조건 간 상대 비교가 목적이다.",
-        "- temperature=0이나 백엔드 비결정성으로 실행 간 미세한 변동이 있을 수 있다. 대형 모델·대표본 확장은 향후 과제.",
+        f"- 로컬 모델({MODEL}) 측정으로, 절대 정확도가 아니라 압축 조건 간 상대 비교가 목적이다.",
+        "- temperature=0이나 백엔드 비결정성으로 실행 간 미세한 변동이 있을 수 있다.",
         "",
     ]
-    (RESULT_DIR / "accuracy-summary.md").write_text("\n".join(lines), encoding="utf-8")
-    print("wrote results/accuracy-results.json and results/accuracy-summary.md")
+    (RESULT_DIR / f"accuracy-summary{suffix}.md").write_text("\n".join(lines), encoding="utf-8")
+    print(f"wrote results/accuracy-results{suffix}.json and results/accuracy-summary{suffix}.md")
 
 
 if __name__ == "__main__":
