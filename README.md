@@ -61,6 +61,9 @@ prototype/     게이트웨이 참조 구현(token_gateway/), 테스트, 벤치�
 results/       논문에 인용된 전체 실측 결과(JSON/Markdown)
 ```
 
+## 라이선스
+- [MIT License](LICENSE)
+
 ## 비고
 - 벤치마크 원본 데이터(`prototype/benchmark/data/`)는 저장소에 포함하지 않으며,
   `fetch_datasets.py`로 동일 표본(고정 인덱스)을 재취득할 수 있습니다.
