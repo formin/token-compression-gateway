@@ -5,6 +5,12 @@
 
 한국정보기술학회논문지(JKIIT) 투고 논문(수정본)의 실험(4.3~4.6절)을 재현하기 위한 소스 코드와 데이터입니다.
 
+## 시연 영상 (Demo Video)
+
+[![Reproduction Demo](https://img.youtube.com/vi/BZYsRWB2yuM/hqdefault.jpg)](https://youtu.be/BZYsRWB2yuM)
+
+- 재현 절차(4.3~4.6절) 전체 시연: https://youtu.be/BZYsRWB2yuM (2분 36초)
+
 ## 환경
 - Python 3.11+ (표준 라이브러리만 사용; 외부 LLM API 불필요)
 - 4.6절(실제 모델 정확도)만 로컬 LLM 서버 필요 (LM Studio, OpenAI 호환 API, 기본 `http://127.0.0.1:1234`)
