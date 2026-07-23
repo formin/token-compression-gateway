@@ -1,15 +1,76 @@
 # Token Compression Gateway — Reproduction Package
 
+[![CI](https://github.com/formin/token-compression-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/formin/token-compression-gateway/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Demo Video](https://img.shields.io/badge/demo-YouTube-red)](https://youtu.be/BZYsRWB2yuM)
+
 보존 신호 기반 콘텐츠 인지 적응형 다층 토큰 압축 게이트웨이
 (A Preservation-Signal-Guided, Content-Aware Adaptive Multi-Layer Token Compression Gateway for Large Language Models)
 
 한국정보기술학회논문지(JKIIT) 투고 논문(수정본)의 실험(4.3~4.6절)을 재현하기 위한 소스 코드와 데이터입니다.
+외부 패키지 의존성 없이 Python 표준 라이브러리만으로 동작하며, 모든 실험이 결정론적으로 재현됩니다.
 
 ## 시연 영상 (Demo Video)
 
 [![Reproduction Demo](https://img.youtube.com/vi/BZYsRWB2yuM/hqdefault.jpg)](https://youtu.be/BZYsRWB2yuM)
 
 - 재현 절차(4.3~4.6절) 전체 시연: https://youtu.be/BZYsRWB2yuM (2분 36초)
+
+## 아키텍처
+
+클라이언트와 LLM 사이에 놓이는 게이트웨이로, 기능 분리형 4층과 보존 제약 기반 적응 가드로 구성됩니다.
+핵심은 "항상 압축"이 아니라 **보존 신호(명령어 생존율 Ψ·정보이득 IG·신뢰도)가 허용할 때만 압축**하고,
+임계 미만이면 해당 층의 압축을 자동 후퇴시키는 폐루프 제어입니다.
+
+```mermaid
+flowchart LR
+    C[클라이언트 요청] --> R{콘텐츠 라우터}
+    R -->|코드 / JSON / 자연어 / 명령어| L1[L1 입력 압축]
+    L1 --> L2["L2 컨텍스트 선별<br/>(정보이득 IG)"]
+    L2 --> L3["L3 캐시 재사용<br/>(프리픽스 정렬)"]
+    L3 --> L4["L4 출력·라우팅<br/>(난이도 기반)"]
+    L4 --> M[LLM]
+    G["보존 가드<br/>(Ψ · IG · 신뢰도)"] -. 임계 미만 시 압축 후퇴 .-> L1
+    G -.-> L2
+    G -.-> L4
+    L2 <-. 가지치기 / 원문 복원 .-> S[("CCR 가역 저장")]
+```
+
+- **L1 입력 압축**: 세그먼트를 유형별로 분류 후 유형별 압축 정책 적용
+- **L2 컨텍스트 선별**: RAG 문단을 단순 유사도가 아닌 생성기 정보이득(IG) 기준으로 선별
+- **L3 캐시 재사용**: 반복 프리픽스 정렬로 캐시 적중률 향상 (출력 중립이므로 정확도 무해)
+- **L4 출력·라우팅**: 난이도 기반 모델 라우팅과 신뢰도 기반 추론 길이 제어
+- **CCR(Compress-Cache-Retrieve)**: 가지치기된 문단을 식별자로 대체 후 필요 시 원문 복원
+
+## 빠른 시작 (라이브러리 사용 예시)
+
+```python
+import sys
+sys.path.insert(0, "prototype")
+
+from token_gateway.gateway import Gateway, Request, Segment
+from token_gateway.layers import Passage
+
+gw = Gateway()
+report = gw.process(Request(
+    query="summarize the auth login error",
+    system_prefix="You are a helpful assistant. " * 8,
+    segments=[
+        Segment(
+            text="please summarize the verbose build log for the user",
+            declared_type="natural",
+            required_terms=["summarize", "build", "log"],
+        ),
+    ],
+    passages=[
+        Passage(id="c1", text="error: NullPointerException in AuthHandler.login", is_risky=True),
+        Passage(id="c2", text="the framework was released in 2019", is_risky=False),
+    ],
+))
+print(report.route, report.combined_savings_pct, report.guard_backoffs)
+print(gw.retrieve("c2"))  # CCR: 가지치기된 문단의 원문 복원
+```
 
 ## 환경
 - Python 3.11+ (표준 라이브러리만 사용; 외부 LLM API 불필요)
@@ -66,6 +127,21 @@ experiments/   4.3절 소규모 재현 실험 + 고정 입력(fixtures)
 prototype/     게이트웨이 참조 구현(token_gateway/), 테스트, 벤치마크 스크립트
 results/       논문에 인용된 전체 실측 결과(JSON/Markdown)
 ```
+
+## 로드맵
+
+- **장문 벤치마크 확장**: LongBench급 장문 요약·QA에서 IG 선별과 가드의 성능 보존 검증
+- **RTK·Headroom 연동 어댑터**: 셸 출력 압축(RTK)·컨텍스트 압축(Headroom) 등 기존
+  오픈소스 절감 도구의 상위 제어 계층으로 결합
+- **블랙박스 신뢰도 신호**: 결정론적 프록시 신호(IG·Ψ)를 모델 logit/신뢰도 기반 신호로 대체
+- **API 프록시 패키징**: OpenAI 호환 프록시 서버 형태 배포와 pip 설치형 패키징
+
+자세한 계획과 진행 상황은 [Issues](https://github.com/formin/token-compression-gateway/issues)에서 관리합니다.
+
+## 기여하기
+
+이슈 제보·기능 제안·PR을 환영합니다 — [CONTRIBUTING.md](CONTRIBUTING.md)를 참고해 주세요.
+모든 PR은 CI(Python 3.11/3.12/3.13에서 불변식 테스트 + 재현 실험 자동 검증)를 통과해야 합니다.
 
 ## 라이선스
 - [MIT License](LICENSE)
