@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: 불변식 테스트 (7 invariants)
+        run: python prototype/tests/test_gateway.py
+      - name: 소규모 재현 실험 (논문 4.3절)
+        run: python experiments/token_efficiency_sim.py
+      - name: 통합 게이트웨이 데모 (논문 4.4절)
+        run: python prototype/run_gateway.py
+      - name: 공개 벤치마크 보존 신호 (논문 4.5절)
+        run: |
+          python prototype/benchmark/fetch_datasets.py
+          python prototype/benchmark/run_benchmark.py
