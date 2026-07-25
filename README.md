@@ -121,6 +121,16 @@ WORKERS=2 TIMEOUT=600 python prototype/benchmark/accuracy_benchmark.py 48 24 20
   아니라 압축 조건 간 상대 비교이며, temperature=0이어도 백엔드 비결정성으로 실행 간 미세한
   변동이 있을 수 있습니다.
 
+### 5. GSM8K 문항별 사례 분석 (붕괴 메커니즘, 보조 자료)
+```bash
+python prototype/benchmark/gsm8k_case_study.py 16
+```
+- 4.6절과 동일 슬라이스에서 baseline 정답 문항이 naive 압축 후 오답으로 뒤집히는 과정을
+  문항 단위로 기록합니다(삭제된 피연산자 숫자 추적, 증분 저장).
+- n=16 실측: baseline 정답 8건 중 6건이 압축 후 오답 전환, 그중 3건은 피연산자 삭제,
+  3건은 숫자가 남았는데도 관계어 손실만으로 붕괴 — 상세는 `results/gsm8k-case-study.md`.
+- 결과: `results/gsm8k-case-study.json`, `results/gsm8k-case-study.md`
+
 ## 디렉터리 구조
 ```
 experiments/   4.3절 소규모 재현 실험 + 고정 입력(fixtures)
