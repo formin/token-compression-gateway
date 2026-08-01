@@ -4,18 +4,29 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Demo Video](https://img.shields.io/badge/demo-YouTube-red)](https://youtu.be/BZYsRWB2yuM)
+[![Paper](https://img.shields.io/badge/JKIIT-accepted-blue)](#논문-및-인용-paper--citation)
 
 보존 신호 기반 콘텐츠 인지 적응형 다층 토큰 압축 게이트웨이
 (A Preservation-Signal-Guided, Content-Aware Adaptive Multi-Layer Token Compression Gateway for Large Language Models)
 
-한국정보기술학회논문지(JKIIT) 투고 논문(수정본)의 실험(4.3~4.6절)을 재현하기 위한 소스 코드와 데이터입니다.
+한국정보기술학회논문지(JKIIT) **게재 확정 논문**(2026-07-27 게재가능 판정·최종본 접수)의 실험(4.3~4.6절)을 재현하기 위한 소스 코드와 데이터입니다.
 외부 패키지 의존성 없이 Python 표준 라이브러리만으로 동작하며, 모든 실험이 결정론적으로 재현됩니다.
+2026 오픈소스 개발자대회(일반부문, 팀 토큰세이버) 출품작이기도 합니다.
 
 ## 시연 영상 (Demo Video)
 
 [![Reproduction Demo](https://img.youtube.com/vi/BZYsRWB2yuM/hqdefault.jpg)](https://youtu.be/BZYsRWB2yuM)
 
 - 재현 절차(4.3~4.6절) 전체 시연: https://youtu.be/BZYsRWB2yuM (2분 36초)
+- 오픈소스 개발자대회 시연 영상: https://youtu.be/YUEq6BgdTks
+
+## 논문 및 인용 (Paper & Citation)
+
+- 학회지: 한국정보기술학회논문지 (Journal of KIIT, pISSN 1598-8619, eISSN 2093-7571)
+- 상태: **게재 확정** (2026-07-27 3차 심사 게재가능 판정, 최종논문 접수완료; 권·호·쪽수 등 서지 정보는 발행 후 갱신 예정)
+- 제목: 보존 신호 기반 콘텐츠 인지 적응형 다층 토큰 압축 게이트웨이
+  (A Preservation-Signal-Guided, Content-Aware Adaptive Multi-Layer Token Compression Gateway for Large Language Models)
+- 저자: 김경민 (Gyeongmin Kim, [ORCID 0009-0008-7075-1455](https://orcid.org/0009-0008-7075-1455))
 
 ## 아키텍처
 
@@ -162,6 +173,6 @@ results/       논문에 인용된 전체 실측 결과(JSON/Markdown)
 - 실측 결과 요약: naive 압축은 GSM8K 정답률을 붕괴시키고(0.500→0.167) MBPP Pass@1을
   저하시키는(0.700→0.550) 반면, 보존 가드는 MBPP에서 하락분 대부분을 회복하고(0.650)
   GSM8K에서는 가드로도 부족하여 압축 후퇴가 필요함을 보입니다. IG 컨텍스트 선별은
-  HotpotQA 컨텍스트를 60.0% 줄이며 EM/F1 소폭 하락(0.500→0.458 / 0.595→0.511)에
+  HotpotQA 컨텍스트를 60.02% 줄이며 EM/F1 소폭 하락(0.500→0.458 / 0.595→0.511)에
   그칩니다. 보존 신호는 압축 위험을 줄이는 제어 변수이며 과제 성능을 무조건 보장하지
   않습니다 — 상세는 `results/accuracy-summary.md` 참조.
