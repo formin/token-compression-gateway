@@ -3,7 +3,7 @@
 [![CI](https://github.com/formin/token-compression-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/formin/token-compression-gateway/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Demo Video](https://img.shields.io/badge/demo-YouTube-red)](https://youtu.be/BZYsRWB2yuM)
+[![Demo Video](https://img.shields.io/badge/demo-YouTube-red)](https://youtu.be/4sogtd4nYOA)
 [![Paper](https://img.shields.io/badge/JKIIT-accepted-blue)](#논문-및-인용-paper--citation)
 
 보존 신호 기반 콘텐츠 인지 적응형 다층 토큰 압축 게이트웨이
@@ -15,9 +15,10 @@
 
 ## 시연 영상 (Demo Video)
 
-[![Reproduction Demo](https://img.youtube.com/vi/BZYsRWB2yuM/hqdefault.jpg)](https://youtu.be/BZYsRWB2yuM)
+[![Reproduction Demo](https://img.youtube.com/vi/4sogtd4nYOA/hqdefault.jpg)](https://youtu.be/4sogtd4nYOA)
 
-- 재현 절차(4.3~4.6절) 전체 시연: https://youtu.be/BZYsRWB2yuM (2분 36초)
+- 재현 절차(4.3~4.6절) 전체 시연 — 2026-08 재검증판(RTX 5070, 교차 환경 비교 포함): https://youtu.be/4sogtd4nYOA (1분 42초)
+- 구판(2026-07, 투고 시점 기준): https://youtu.be/BZYsRWB2yuM (2분 36초)
 - 오픈소스 개발자대회 시연 영상: https://youtu.be/YUEq6BgdTks
 
 ## 논문 및 인용 (Paper & Citation)
