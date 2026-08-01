@@ -128,6 +128,12 @@ WORKERS=2 TIMEOUT=600 python prototype/benchmark/accuracy_benchmark.py 48 24 20
 - 제2 모델 교차 검증(GSM8K n=12, reasoning 모델):
   `MODEL=google/gemma-4-26b-a4b MAX_TOKENS_BOOST=6 TAG=26b python prototype/benchmark/accuracy_benchmark.py 12 0 0`
   → `results/accuracy-results-26b.json`, `results/accuracy-summary-26b.md`
+- 제2 환경 교차 재현(2026-08-01, RTX 5070 GPU + LM Studio):
+  `TAG=rtx5070 python prototype/benchmark/accuracy_benchmark.py 48 24 20`
+  → `results/accuracy-results-rtx5070.json`, `results/accuracy-summary-rtx5070.md` —
+  MBPP Pass@1(0.700/0.550/0.650)과 HotpotQA IG 선별(EM 0.458/F1 0.511, 컨텍스트 60.0%↓)은
+  수치까지 동일 재현, GSM8K는 백엔드 비결정성 범위에서 동일 경향
+  (naive 붕괴 0.625→0.125, 가드 0.229 부분 회복) 재현.
 - CPU 전용 환경에서는 수 시간이 걸릴 수 있습니다(로컬 GPU 권장). 측정 목적은 절대 정확도가
   아니라 압축 조건 간 상대 비교이며, temperature=0이어도 백엔드 비결정성으로 실행 간 미세한
   변동이 있을 수 있습니다.
