@@ -84,6 +84,42 @@ print(report.route, report.combined_savings_pct, report.guard_backoffs)
 print(gw.retrieve("c2"))  # CCR: 가지치기된 문단의 원문 복원
 ```
 
+## 로컬 Chat Completions 프록시
+
+이미 도구 호출을 사용하는 클라이언트라면 라이브러리를 직접 연결하지 않아도 된다.
+저장소 루트에서 설치하고, 신뢰하는 모델 서버의 **API 기본 주소**와 자연어 검색 결과를
+돌려주는 도구 이름을 지정한다. 프록시는 `127.0.0.1`에서만 수신한다.
+
+```bash
+python -m pip install .
+token-gateway --upstream http://127.0.0.1:1234/v1 --compress-tool lookup --keep Jupiter
+```
+
+시스템 프록시를 사용한다면 기존 `NO_PROXY` 목록에 `127.0.0.1,localhost`를 추가한다.
+클라이언트의 `base_url`을 `http://127.0.0.1:8080/v1`로 바꾼다. 모델 ID는 기존 값을 유지한다.
+`POST /v1/chat/completions`에서 `lookup` 호출 ID와 일치하는 일반 텍스트 결과만
+`Gateway.process`의 L1 압축 대상으로 삼는다. 예를 들어 `the result of the search for the name in a report is Jupiter`는
+`result search name report Jupiter`가 된다. 사용자 질문, 시스템 지시, 다른 도구의 결과와
+멀티모달 배열은 그대로 전송한다. 압축할 도구나 보존할 단어가 여러 개라면 해당 옵션을 반복한다.
+
+외부 서버는 HTTPS를 사용한다. 예를 들어 Deftrouter를 이미 사용 중이라면 위 서버를 종료하고
+`--upstream https://api.deftrouter.com/v1`로 다시 실행한다. 클라이언트에서 해당 서버 전용 키와
+모델 ID(예: `google-gemini-3-5-flash`)를 지정한다. 프록시는 요청의 `Authorization`을
+지정된 서버에 전달하며 `/chat/completions`를 한 번만 붙인다. 모델 호출에는 비용이 발생할 수 있다.
+프록시가 리디렉션을 따르거나 재요청하지 않아도 SDK는 재시도할 수 있다. 중복 요청을 피하려면
+클라이언트에서 자동 재시도를 끈다(OpenAI Python SDK의 경우 `max_retries=0`).
+
+- 이 어댑터는 개인용 로컬 실험을 위한 것이다. 서버 주소를 확인한 뒤 키를 사용하고 포트를 공개하지 않는다.
+  원래 설정으로 돌아가려면 클라이언트의 기본 주소와 키를 원래 값으로 복구한 뒤 프록시를 종료한다.
+- 텍스트 분류는 휴리스틱이며 의미 보존을 보장하지 않는다. 코드, 수치, 오류 메시지나 원문이 중요한 도구는
+  지정하지 않는다. `--keep`은 기존 보존 가드에 전달된다. 토큰 추정치가 줄지 않으면 원문을 유지한다.
+- 일반 응답과 SSE 스트림을 지원한다. 요청은 길이가 명시된 JSON(최대 16 MiB)만 받는다.
+  논문 재현 경로는 그대로이며, 실제 모델 응답이나 과금액을 예측하는 기능은 없다.
+
+```bash
+python -m unittest discover -s prototype/tests -p test_proxy.py
+```
+
 ## 환경
 - Python 3.11+ (표준 라이브러리만 사용; 외부 LLM API 불필요)
 - 4.6절(실제 모델 정확도)만 로컬 LLM 서버 필요 (LM Studio, OpenAI 호환 API, 기본 `http://127.0.0.1:1234`)
