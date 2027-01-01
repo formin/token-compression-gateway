@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "token-compression-gateway"
+version = "0.1.0"
+description = "Local Chat Completions adapter for the token compression gateway"
+requires-python = ">=3.11"
+readme = "README.md"
+license = "MIT"
+
+[project.scripts]
+token-gateway = "token_gateway.proxy:main"
+
+[tool.setuptools]
+package-dir = {"" = "prototype"}
+packages = ["token_gateway"]
